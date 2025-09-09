@@ -4,63 +4,40 @@ namespace App\Services;
 
 use App\Exports\YearlyReportsExport;
 use App\Models\Reports\YearlyReport;
-use App\Models\Machine;
-use Illuminate\Contracts\Pagination\LengthAwarePaginator;
-use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Http\Request;
-use Maatwebsite\Excel\Facades\Excel;
-use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Illuminate\Database\Eloquent\Model;
 
-class YearlyReportService
+class YearlyReportService extends BaseReportService
 {
-    public function paginateForIndex(Request $request): LengthAwarePaginator
+    protected function getModelClass(): string
     {
-        return YearlyReport::query()
-            ->with(['machine','machineUsers'])
-            ->latest('data_time')
-            ->paginate(10)
-            ->appends($request->query());
+        return YearlyReport::class;
     }
 
-    public function loadWithRelations(YearlyReport $yearlyReport): YearlyReport
+    protected function getExportClass(): string
     {
-        return $yearlyReport->load(['machine','machineUsers']);
+        return YearlyReportsExport::class;
     }
 
-    public function getMachinesList(): \Illuminate\Support\Collection
+    protected function getDefaultExportFilename(): string
     {
-        return Machine::query()
-            ->select('id','name_location','name_machine')
-            ->orderBy('name_location')
-            ->get();
+        return 'yearly_reports.xlsx';
     }
 
-    public function create(array $data): YearlyReport
+    protected function getSortColumn(): string
     {
-        $report = YearlyReport::create($data);
-        if (!empty($data['machine_user_ids']) && is_array($data['machine_user_ids'])) {
-            $report->machineUsers()->sync($data['machine_user_ids']);
-        }
-        return $report;
+        return 'data_time';
     }
 
-    public function update(YearlyReport $yearlyReport, array $data): YearlyReport
+    protected function getRelations(): array
     {
-        $yearlyReport->update($data);
+        return ['machine', 'machineUsers'];
+    }
+
+    protected function handleMachineUserRelations(Model $model, array $data): void
+    {
         if (isset($data['machine_user_ids'])) {
-            $yearlyReport->machineUsers()->sync($data['machine_user_ids'] ?? []);
+            $model->machineUsers()->sync($data['machine_user_ids'] ?? []);
         }
-        return $yearlyReport;
-    }
-
-    public function delete(YearlyReport $yearlyReport): void
-    {
-        $yearlyReport->delete();
-    }
-
-    public function export(?string $from, ?string $to, string $filename = 'yearly_reports.xlsx'): BinaryFileResponse
-    {
-        return Excel::download(new YearlyReportsExport($from, $to), $filename);
     }
 }
 

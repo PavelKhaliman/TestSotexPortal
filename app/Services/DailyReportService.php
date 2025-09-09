@@ -4,56 +4,32 @@ namespace App\Services;
 
 use App\Exports\DailyReportsExport;
 use App\Models\Reports\DailyReport;
-use App\Models\Machine;
-use Illuminate\Contracts\Pagination\LengthAwarePaginator;
-use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Http\Request;
-use Maatwebsite\Excel\Facades\Excel;
-use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
-class DailyReportService
+class DailyReportService extends BaseReportService
 {
-    public function paginateForIndex(Request $request): LengthAwarePaginator
+    protected function getModelClass(): string
     {
-        return DailyReport::query()
-            ->with('machine')
-            ->latest('date')
-            ->paginate(10)
-            ->appends($request->query());
+        return DailyReport::class;
     }
 
-    public function loadWithRelations(DailyReport $dailyReport): DailyReport
+    protected function getExportClass(): string
     {
-        return $dailyReport->load('machine');
+        return DailyReportsExport::class;
     }
 
-    public function getMachinesList(): \Illuminate\Support\Collection
+    protected function getDefaultExportFilename(): string
     {
-        return Machine::query()
-            ->select('id','name_location','name_machine')
-            ->orderBy('name_location')
-            ->get();
+        return 'daily_reports.xlsx';
     }
 
-    public function create(array $data): DailyReport
+    protected function getSortColumn(): string
     {
-        return DailyReport::create($data);
+        return 'date';
     }
 
-    public function update(DailyReport $dailyReport, array $data): DailyReport
+    protected function getRelations(): array
     {
-        $dailyReport->update($data);
-        return $dailyReport;
-    }
-
-    public function delete(DailyReport $dailyReport): void
-    {
-        $dailyReport->delete();
-    }
-
-    public function export(?string $from, ?string $to, string $filename = 'daily_reports.xlsx'): BinaryFileResponse
-    {
-        return Excel::download(new DailyReportsExport($from, $to), $filename);
+        return ['machine'];
     }
 }
 

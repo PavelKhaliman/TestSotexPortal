@@ -4,72 +4,40 @@ namespace App\Services;
 
 use App\Exports\DeviationReportsExport;
 use App\Models\Reports\DeviationReport;
-use App\Models\Machine;
-use App\Models\MachineUser;
-use Illuminate\Contracts\Pagination\LengthAwarePaginator;
-use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Http\Request;
-use Maatwebsite\Excel\Facades\Excel;
-use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Illuminate\Database\Eloquent\Model;
 
-class DeviationReportService
+class DeviationReportService extends BaseReportService
 {
-    public function paginateForIndex(Request $request): LengthAwarePaginator
+    protected function getModelClass(): string
     {
-        return DeviationReport::query()
-            ->with(['machine','machineUsers'])
-            ->latest('date')
-            ->paginate(10)
-            ->appends($request->query());
+        return DeviationReport::class;
     }
 
-    public function loadWithRelations(DeviationReport $deviationReport): DeviationReport
+    protected function getExportClass(): string
     {
-        return $deviationReport->load(['machine','machineUsers']);
+        return DeviationReportsExport::class;
     }
 
-    public function getMachinesList(): \Illuminate\Support\Collection
+    protected function getDefaultExportFilename(): string
     {
-        return Machine::query()
-            ->select('id','name_location','name_machine')
-            ->orderBy('name_location')
-            ->get();
+        return 'deviation_reports.xlsx';
     }
 
-    public function getEmployeesList(): \Illuminate\Support\Collection
+    protected function getSortColumn(): string
     {
-        return MachineUser::query()
-            ->select('id','name')
-            ->orderBy('name')
-            ->get();
+        return 'time_deviation';
     }
 
-    public function create(array $data): DeviationReport
+    protected function getRelations(): array
     {
-        $report = DeviationReport::create($data);
-        if (!empty($data['machine_user_ids']) && is_array($data['machine_user_ids'])) {
-            $report->machineUsers()->sync($data['machine_user_ids']);
-        }
-        return $report;
+        return ['machine', 'machineUsers'];
     }
 
-    public function update(DeviationReport $deviationReport, array $data): DeviationReport
+    protected function handleMachineUserRelations(Model $model, array $data): void
     {
-        $deviationReport->update($data);
         if (isset($data['machine_user_ids'])) {
-            $deviationReport->machineUsers()->sync($data['machine_user_ids'] ?? []);
+            $model->machineUsers()->sync($data['machine_user_ids'] ?? []);
         }
-        return $deviationReport;
-    }
-
-    public function delete(DeviationReport $deviationReport): void
-    {
-        $deviationReport->delete();
-    }
-
-    public function export(?string $from, ?string $to, string $filename = 'deviation_reports.xlsx'): BinaryFileResponse
-    {
-        return Excel::download(new DeviationReportsExport($from, $to), $filename);
     }
 }
 
